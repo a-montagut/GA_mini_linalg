@@ -1,0 +1,10 @@
+row_chunk,workers,chunk_mb,free_ram_mb,time_s,peak_rss_mb,rel_l2_error,mse,status
+250,1,0.15,1127,134.37,402.7,1.410e-04,0.062417,FAIL (over memory limit)
+250,2,0.15,1130,55.37,403.3,1.410e-04,0.062417,FAIL (over memory limit)
+250,8,0.15,1143,49.51,404.8,1.410e-04,0.062417,FAIL (over memory limit)
+25000,1,15.26,1200,10.24,69.3,1.472e-04,0.062557,PASS
+25000,2,15.26,1203,5.46,85.0,1.472e-04,0.062557,PASS
+25000,8,15.26,1256,2.40,179.5,1.472e-04,0.062557,PASS
+625000,1,381.47,1252,,,,,SKIPPED (needs about 1524 MB free)
+625000,2,381.47,1252,,,,,SKIPPED (needs about 2669 MB free)
+625000,8,381.47,1252,,,,,SKIPPED (needs about 4958 MB free)
