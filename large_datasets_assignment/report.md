@@ -14,8 +14,6 @@ python lab_starter.py     # default: 25,000 rows per chunk, 2 workers
 python experiments.py     # all configurations, saved in results.csv
 ```
 
-We used Claude as an AI assistant for parts of the code, the experiment script and the report draft.
-
 ## Method
 
 1. **BLAS threads:** we set BLAS to 1 thread before importing NumPy, so only Dask controls the parallelism.
