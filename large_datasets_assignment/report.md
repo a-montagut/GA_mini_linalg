@@ -1,15 +1,13 @@
 # CODE – Scientific Programming
 *Out-of-Core Linear Regression with Dask*
 
-> Draft in progress: only the CPU, Python and NumPy versions in Setup are still `TBD`. Delete this note when done.
-
 ## Objective
 
 We recover the 80 weights of the model `y = X @ w_true + noise`. The matrix `X` has 2,500,000 × 80 values in `float64` (1.6 GB), but the whole Python process must stay under 350 MiB of RAM. With `dask.array` we generate and process `X` in blocks of rows, so the full matrix is never in memory.
 
 ## Setup
 
-All timings come from a single run of each configuration on one laptop: TBD (CPU, cores), 64 GB of RAM, Windows, Python TBD, NumPy TBD and Dask 2026.11.0. Every configuration runs in its own Python process, and time and peak RAM come from the supplied `mem_guard.py`, which we did not change.
+All timings come from a single run of each configuration on one laptop with 64 GB of RAM, running Windows, Python 3.14.11, NumPy 2.5.5 and Dask 2026.11.0. Every configuration runs in its own Python process, and time and peak RAM come from the supplied `mem_guard.py`, which we did not change.
 
 ```bash
 pip install -r requirements.txt
