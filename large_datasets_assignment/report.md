@@ -48,7 +48,7 @@ The lecture uses 10,000,000 × 20 values and noise 0.05. We follow the supplied 
 
 **Failed runs:** the three runs with 250 rows gave accurate weights, but used about 406 to 413 MiB. The three runs with 625,000 rows were accurate too, but used about 1,585 to 1,616 MiB. All six are above the 350 MiB limit.
 
-We did not run the eager NumPy baseline. *(Change this line if you do run it.)*
+**NumPy baseline:** we also ran `python lab_starter.py --run-naive`, which builds the whole matrix `X` in memory. It took 2.78 s, reached a peak of **1,612.5 MiB** (FAIL) and had a relative L2 error of 1.708e-04. This is 18.8 times more RAM than the default Dask run (85.8 MiB), and the same order as the 625,000-row runs. The time is similar to the Dask default (2.83 s with `lab_starter.py`), although the Dask time also includes the MSE pass and the NumPy baseline does not compute the MSE.
 
 ## Discussion
 
@@ -84,4 +84,4 @@ With 25,000 rows per chunk and 2 workers, Dask solves the 1.6 GB problem with a 
 
 1. **Chunk size matters in both directions.** With 250 rows the runs were 5 to 23 times slower and used more than 350 MiB; with 625,000 rows they used about 1,600 MiB.
 2. **More workers means less time but more RAM.** With 25,000 rows, 8 workers were 4.6× faster than 1 worker and used 182.4 MiB instead of 69.4 MiB.
-3. **One `dask.compute(G, c)` generates `X` only once**, and the 1.6 GB problem is solved under 350 MiB.
+3. **One `dask.compute(G, c)` generates `X` only once**, and the 1.6 GB problem is solved under 350 MiB. Eager NumPy needed 1,612.5 MiB for the same result, about 19 times more, with a similar run time.
