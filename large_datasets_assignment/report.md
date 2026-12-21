@@ -1,7 +1,7 @@
 # CODE – Scientific Programming
 *Out-of-Core Linear Regression with Dask*
 
-> Draft in progress: every `TBD` is a measurement still to be filled in after running `python experiments.py` on the 64 GB laptop. Delete this note when done.
+> Draft in progress: only the CPU, Python and NumPy versions in Setup are still `TBD`. Delete this note when done.
 
 ## Objective
 
@@ -9,7 +9,7 @@ We recover the 80 weights of the model `y = X @ w_true + noise`. The matrix `X` 
 
 ## Setup
 
-All timings come from a single run of each configuration on one laptop: TBD (CPU, cores), 64 GB of RAM, Windows 11, Python TBD, NumPy TBD and Dask 2026.11.0. Every configuration runs in its own Python process, and time and peak RAM come from the supplied `mem_guard.py`, which we did not change.
+All timings come from a single run of each configuration on one laptop: TBD (CPU, cores), 64 GB of RAM, Windows, Python TBD, NumPy TBD and Dask 2026.11.0. Every configuration runs in its own Python process, and time and peak RAM come from the supplied `mem_guard.py`, which we did not change.
 
 ```bash
 pip install -r requirements.txt
@@ -36,50 +36,52 @@ The lecture uses 10,000,000 × 20 values and noise 0.05. We follow the supplied 
 
 | Rows per chunk | Chunk size (MiB) | Chunks | Workers | Time (s) | Peak RAM (MiB) | Relative L2 error | MSE | Result |
 |---:|---:|---:|---:|---:|---:|---:|---:|---|
-| 250 | 0.15 | 10,000 | 1 | TBD | TBD | TBD | TBD | TBD |
-| 250 | 0.15 | 10,000 | 2 | TBD | TBD | TBD | TBD | TBD |
-| 250 | 0.15 | 10,000 | 8 | TBD | TBD | TBD | TBD | TBD |
-| 25,000 | 15.26 | 100 | 1 | TBD | TBD | TBD | TBD | TBD |
-| **25,000** | **15.26** | **100** | **2** | **2.83** | **85.9** | **1.472e-04** | **0.062557** | **PASS** |
-| 25,000 | 15.26 | 100 | 8 | TBD | TBD | TBD | TBD | TBD |
-| 625,000 | 381.47 | 4 | 1 | TBD | TBD | TBD | TBD | TBD |
-| 625,000 | 381.47 | 4 | 2 | TBD | TBD | TBD | TBD | TBD |
-| 625,000 | 381.47 | 4 | 8 | TBD | TBD | TBD | TBD | TBD |
+| 250 | 0.15 | 10,000 | 1 | 29.51 | 405.9 | 1.410e-04 | 0.062417 | FAIL (memory) |
+| 250 | 0.15 | 10,000 | 2 | 27.61 | 413.1 | 1.410e-04 | 0.062417 | FAIL (memory) |
+| 250 | 0.15 | 10,000 | 8 | 27.97 | 407.3 | 1.410e-04 | 0.062417 | FAIL (memory) |
+| 25,000 | 15.26 | 100 | 1 | 5.66 | 69.4 | 1.472e-04 | 0.062557 | PASS |
+| **25,000** | **15.26** | **100** | **2** | **3.34** | **85.8** | **1.472e-04** | **0.062557** | **PASS** |
+| 25,000 | 15.26 | 100 | 8 | 1.24 | 182.4 | 1.472e-04 | 0.062557 | PASS |
+| 625,000 | 381.47 | 4 | 1 | 5.43 | 1594.2 | 1.228e-04 | 0.062486 | FAIL (memory) |
+| 625,000 | 381.47 | 4 | 2 | 3.38 | 1585.3 | 1.228e-04 | 0.062486 | FAIL (memory) |
+| 625,000 | 381.47 | 4 | 8 | 1.91 | 1616.3 | 1.228e-04 | 0.062486 | FAIL (memory) |
 
-The bold row comes from `python lab_starter.py` (baseline 48.0 MiB at the start of the run). We did not run the eager NumPy baseline, because the assignment asks for at least 4 GB of free RAM for it. *(Change this line if you do run it.)*
+**Failed runs:** the three runs with 250 rows gave accurate weights, but used about 406 to 413 MiB. The three runs with 625,000 rows were accurate too, but used about 1,585 to 1,616 MiB. All six are above the 350 MiB limit.
+
+We did not run the eager NumPy baseline. *(Change this line if you do run it.)*
 
 ## Discussion
 
 ### Accuracy
 
-TBD. Check that all passing runs have a relative L2 error below 1e-3 and an MSE close to 0.0625. Dask generates different random numbers for each chunk layout, so the error changes slightly with the chunk size, but not with the number of workers.
+All nine runs pass the accuracy check, with a relative L2 error between 1.2e-4 and 1.5e-4 (limit 1e-3), and the MSE is close to 0.0625. The error changes a little with the chunk size (1.410e-4, 1.472e-4 and 1.228e-4) because Dask generates different random numbers for each chunk layout. It does not change with the number of workers.
 
 ### Small chunks (250 rows)
 
-TBD. Compare the time with the 25,000-row runs for the same number of workers, and say whether the peak RAM went over 350 MiB. The lecture's table shows 145 MB for this case and about 5× slower.
+With 250 rows per chunk, the runs were 5.2×, 8.3× and 22.6× slower than with 25,000 rows for 1, 2 and 8 workers. They also used 406 to 413 MiB, above the limit, while the lecture's table shows 145 MB for this case. Adding workers hardly helped: 29.51 s with 1 worker and 27.97 s with 8.
 
-The lecture explains that every task costs about 0.5 ms of scheduling and that a graph with 10,000 chunks uses a lot of RAM by itself. This is our explanation for the slowdown, but we did not measure the size of the graph.
+The lecture explains that every task costs about 0.5 ms of scheduling and that a graph with 10,000 chunks uses a lot of RAM by itself. This is our explanation for the slowdown and the extra memory, but we did not measure the size of the graph. It also fits that the peak RAM is almost the same for 1, 2 and 8 workers, so the chunks being processed are not the main cost.
 
 ### Workers
 
-TBD. Compare 1, 2 and 8 workers with 25,000 rows: how much faster, and how much more peak RAM, because more chunks are in memory at the same time.
+With 25,000 rows, going from 1 to 8 workers made the run 4.6× faster (5.66 s to 1.24 s), while the peak RAM grew from 69.4 to 182.4 MiB, because more chunks are in memory at the same time. Going from 1 to 2 workers gave 1.7× and cost 16 MiB more.
 
 ### Large chunks (625,000 rows)
 
-TBD. One chunk is 381 MiB, which is already larger than the 350 MiB limit, so we expect these runs to fail. Say what was measured.
+One chunk is 381 MiB, which is already larger than the limit, and the runs confirmed that they fail: the peak was 1,594 MiB with 1 worker, 1,585 MiB with 2 and 1,616 MiB with 8, about 4 times the size of one chunk. The peak does not grow with the number of workers here. We did not investigate why. The runs are fast (1.91 s with 8 workers) but unusable under the memory limit.
 
 ### Memory formula
 
-The lecture gives Peak RAM ≈ M_python + W × k × S_chunk. For 25,000 rows and 2 workers this is 130 + 2 × 3 × 15.3 ≈ 222 MiB. We measured 85.9 MiB. The formula is only an estimate: our process started at 48.0 MiB instead of the 130 MiB it assumes.
+The lecture gives Peak RAM ≈ M_python + W × k × S_chunk. For 25,000 rows and 2 workers this is 130 + 2 × 3 × 15.3 ≈ 222 MiB. We measured 85.8 MiB. The formula is only an estimate: our process started at 48.0 MiB instead of the 130 MiB it assumes. It also says nothing about the graph overhead of small chunks, or about the 625,000-row case, where the measured peak was far above `W × 3 × S_chunk`.
 
 ### Limitations
 
-Each configuration was run once, so the times are approximate. TBD: mention if a repeated run of the default configuration gave a different time.
+Each configuration was run once, so the times are approximate. For example, `python lab_starter.py` took 2.83 s for the default configuration, against 3.34 s in `experiments.py`, with nearly the same peak RAM (85.9 and 85.8 MiB) and the same accuracy.
 
 ## Conclusions
 
-TBD, after the results. Suggested structure, following the lecture:
+With 25,000 rows per chunk and 2 workers, Dask solves the 1.6 GB problem with a peak of 85.8 MiB and a relative L2 error of 1.47e-4, so both requirements are met. Our results agree with the lecture:
 
-1. **Chunk size matters in both directions.** Too small is slow (DAG overhead); too large does not fit in RAM.
-2. **More workers means less time but more RAM**, because each worker holds its own chunks.
+1. **Chunk size matters in both directions.** With 250 rows the runs were 5 to 23 times slower and used more than 350 MiB; with 625,000 rows they used about 1,600 MiB.
+2. **More workers means less time but more RAM.** With 25,000 rows, 8 workers were 4.6× faster than 1 worker and used 182.4 MiB instead of 69.4 MiB.
 3. **One `dask.compute(G, c)` generates `X` only once**, and the 1.6 GB problem is solved under 350 MiB.
