@@ -153,11 +153,6 @@ def solve_out_of_core_dask(
         mse = (residual ** 2).mean().compute()
 
     print(f"MSE: {mse:.6f} (expected: about {NOISE_STD ** 2:.4f})")
-
-    if w_hat is None:
-        raise NotImplementedError(
-            "Complete TODO 1 through TODO 5 in `solve_out_of_core_dask()`!"
-        )
     return w_hat
 
 

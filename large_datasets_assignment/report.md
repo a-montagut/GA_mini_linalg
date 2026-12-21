@@ -51,11 +51,11 @@ The lecture uses 10,000,000 × 20 values and noise 0.05. We follow the supplied 
 
 **Accuracy.** All completed runs pass the accuracy check, and the MSE is close to 0.0625. The results change slightly with the chunk size because Dask generates different random numbers for each chunk layout. The number of workers does not change them.
 
-**Small chunks.** With 250 rows per chunk, the runs were about 10 to 21 times slower than with 25,000 rows and the same number of workers. They also used more than 350 MiB, while the lecture's table shows 145 MB for this case. A likely explanation is the overhead of the task graph. In a separate check, the graph for `G` and `c` had 136,675 tasks and took about 110 MiB, compared with 1,373 tasks for 25,000 rows. Peak RAM was also almost the same for 1, 2 and 8 workers, which suggests that the chunks being processed are not the main cost. However, the graph we measured does not account for the full peak, so other causes may also contribute.
+**Small chunks.** With 250 rows per chunk, the runs were about 10 to 21 times slower than with 25,000 rows and the same number of workers. They also used more than 350 MiB, while the lecture's table shows 145 MB for this case. A likely explanation is the overhead of the task graph: 10,000 chunks give about 100 times more tasks than 100 chunks, and the lecture warns that a graph with that many tasks uses a lot of RAM. Peak RAM was also almost the same for 1, 2 and 8 workers, which suggests that the chunks being processed are not the main cost. We did not measure the graph size in the experiments, so this is an explanation, not a result.
 
 **Workers.** With 25,000 rows, going from 1 to 8 workers was 4.3 times faster, but peak RAM grew from 69.3 to 179.5 MiB because more chunks are in memory at the same time.
 
-**Memory formula.** For 25,000 rows and 2 workers, the lecture's formula gives 130 + 2 × 3 × 15.3 ≈ 222 MiB. We measured 85.0 MiB. The formula is only an approximate estimate. Our peak was lower, partly because our process started at about 48 MiB instead of 130 MiB.
+**Memory formula.** For 25,000 rows and 2 workers, the lecture's formula gives 130 + 2 × 3 × 15.3 ≈ 222 MiB. We measured 85.0 MiB. The formula is only an approximate estimate. Our peak was lower, partly because our process started well below the 130 MiB that the formula assumes.
 
 **Limitations.** Each configuration was run once, so the times are approximate. For example, a separate run of the default configuration took 10.39 s instead of 5.46 s, with nearly the same peak RAM and the same accuracy.
 
