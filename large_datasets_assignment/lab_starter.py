@@ -6,25 +6,25 @@ lab_starter.py
 
 Problem Specification
 ---------------------
-We want to recover an unknown parameter vector `w_true` in R^80 from a synthetic
+We want to recover an unknown parameter vector `w_true` in R^20 from a synthetic
 linear regression model:
 
     y = X @ w_true + noise
 
 where:
-  - `X` has shape `(2_500_000, 80)` in `float64` -> **1.60 GB** raw matrix size!
-  - `noise ~ N(0, 0.25^2)` has shape `(2_500_000,)` -> **20.0 MB**.
+  - `X` has shape `(10_000_000, 20)` in `float64` -> **1.60 GB** raw matrix size!
+  - `noise ~ N(0, 0.05^2)` has shape `(10_000_000,)` -> **80.0 MB**.
   - Normal Equations:
-        G = X.T @ X      (shape: 80 x 80 -> only 51.2 KB!)
-        c = X.T @ y      (shape: 80      -> only 640 bytes!)
+        G = X.T @ X      (shape: 20 x 20 -> only 3.2 KB!)
+        c = X.T @ y      (shape: 20      -> only 160 bytes!)
         Solve G @ w_hat = c
 
 Your Engineering Constraints
 ----------------------------
 1. **Peak RAM Budget**: Total process-tree Peak RSS (measured every 10 ms by
    `PeakMemoryMonitor`) MUST stay strictly `<= 350.0 MB`.
-2. **Numerical Accuracy**: Relative L2 error `||w_hat - w_true||_2 / ||w_true||_2`
-   MUST be `< 1.0e-3`.
+2. **Numerical Accuracy**: Largest absolute weight error `max(|w_hat - w_true|)`
+   MUST be `< 1.0e-4`.
 3. **Single-Pass Efficiency**: Evaluate `G` and `c` together in a single pass
    over `X` using `dask.compute(...)`.
 
@@ -38,12 +38,7 @@ How to Run
 
 import os
 
-# ==============================================================================
-# TODO 1: Prevent nested BLAS/OpenMP thread oversubscription BEFORE importing
-#         numpy! Set OMP_NUM_THREADS, MKL_NUM_THREADS, OPENBLAS_NUM_THREADS,
-#         VECLIB_MAXIMUM_THREADS, and NUMEXPR_NUM_THREADS to "1".
-# ==============================================================================
-# YOUR CODE HERE (TODO 1):
+# One BLAS/OpenMP thread each, set BEFORE importing numpy, so only Dask runs in parallel
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -59,18 +54,17 @@ import dask.array as da
 from mem_guard import PeakMemoryMonitor
 
 # Fixed challenge problem constants (DO NOT MODIFY)
-N_SAMPLES: int = 2_500_000
-N_FEATURES: int = 80
-NOISE_STD: float = 0.25
-SEED_X: int = 2026
-SEED_NOISE: int = 2027
+N_SAMPLES: int = 10_000_000
+N_FEATURES: int = 20
+NOISE_STD: float = 0.05
+SEED_X: int = 42
+SEED_NOISE: int = 99
 MEM_LIMIT_MB: float = 350.0
 
 
 def make_ground_truth_weights(n_features: int = N_FEATURES) -> np.ndarray:
-    """Deterministic ground-truth weight vector w_true in R^P (tiny: 640 bytes)."""
-    rng = np.random.default_rng(12345)
-    return rng.uniform(-2.0, 2.0, size=(n_features,)).astype(np.float64)
+    """Ground-truth weight vector w_true in R^P, as in the lecture (tiny: 160 bytes)."""
+    return np.linspace(-2.0, 2.0, n_features)
 
 
 def solve_naive_numpy(w_true: np.ndarray) -> np.ndarray:
@@ -78,8 +72,8 @@ def solve_naive_numpy(w_true: np.ndarray) -> np.ndarray:
     Baseline eager NumPy solver.
     Allocates the entire 1.60 GB matrix X in RAM at once -> FAILS the 350 MB cap!
     """
-    rng_x = np.random.RandomState(SEED_X)
-    rng_n = np.random.RandomState(SEED_NOISE)
+    rng_x = np.random.default_rng(SEED_X)
+    rng_n = np.random.default_rng(SEED_NOISE)
 
     X = rng_x.standard_normal(size=(N_SAMPLES, N_FEATURES))  # 1,600 MB right here!
     noise = NOISE_STD * rng_n.standard_normal(size=(N_SAMPLES,))
@@ -91,59 +85,31 @@ def solve_naive_numpy(w_true: np.ndarray) -> np.ndarray:
 
 
 def solve_out_of_core_dask(
-    w_true: np.ndarray, row_chunk: int = 25_000, num_workers: int = 2
+    w_true: np.ndarray, row_chunk: int = 100_000, num_workers: int = 2
 ) -> np.ndarray:
     """
-    Complete TODO 2 through TODO 5 so the entire 1.60 GB regression runs under
-    350 MB Peak RSS!
+    Solve the 1.60 GB regression out of core, under 350 MB Peak RSS.
     """
-    # ==========================================================================
-    # TODO 2: Choose a safe `ROW_CHUNK` (number of rows per block) and `NUM_WORKERS`.
-    #
-    # Hint:
-    #   - One chunk of X with shape `(ROW_CHUNK, 80)` in float64 occupies:
-    #         ROW_CHUNK * 80 * 8 bytes.
-    #   - Try calculating how many MB a chunk of 50,000 or 100,000 rows takes,
-    #     and remember that `NUM_WORKERS` threads will process chunks concurrently!
-    #   - Create lazy `X` of shape `(N_SAMPLES, N_FEATURES)` with
-    #     `chunks=(ROW_CHUNK, N_FEATURES)` using `da.random.RandomState(SEED_X)`.
-    #   - Create lazy `noise` of shape `(N_SAMPLES,)` with `chunks=(ROW_CHUNK,)`
-    #     using `NOISE_STD * da.random.RandomState(SEED_NOISE).standard_normal(...)`.
-    # ==========================================================================
+    # 100,000 rows x 20 columns x 8 bytes is about 15 MiB per chunk
     ROW_CHUNK = row_chunk
     NUM_WORKERS = num_workers
 
-    # YOUR CODE HERE (TODO 2 - create lazy X and lazy noise):
-    X = da.random.RandomState(SEED_X).standard_normal(
+    # Lazy X and noise, with the same row chunks
+    X = da.random.default_rng(SEED_X).standard_normal(
         size=(N_SAMPLES, N_FEATURES), chunks=(ROW_CHUNK, N_FEATURES)
     )
-    noise = NOISE_STD * da.random.RandomState(SEED_NOISE).standard_normal(
+    noise = NOISE_STD * da.random.default_rng(SEED_NOISE).standard_normal(
         size=(N_SAMPLES,), chunks=(ROW_CHUNK,)
     )
 
-    # ==========================================================================
-    # TODO 3: Build the lazy target vector `y = X @ w_true + noise`.
-    #         Verify mentally: what is `y.shape` and `y.chunks`?
-    # ==========================================================================
-    # YOUR CODE HERE (TODO 3):
+    # Lazy target vector
     y = X @ w_true + noise
 
-    # ==========================================================================
-    # TODO 4: Build the lazy Normal Equations quantities:
-    #             G_lazy = X.T @ X     (shape: 80 x 80)
-    #             c_lazy = X.T @ y     (shape: 80,)
-    # ==========================================================================
-    # YOUR CODE HERE (TODO 4):
+    # Lazy normal equations
     G_lazy = X.T @ X
     c_lazy = X.T @ y
 
-    # ==========================================================================
-    # TODO 5: Configure Dask to use the threaded scheduler with `NUM_WORKERS`
-    #         (`with dask.config.set(scheduler="threads", num_workers=NUM_WORKERS):`),
-    #         evaluate `G` and `c` IN A SINGLE PASS using `dask.compute(...)`,
-    #         and solve `G @ w_hat = c` in NumPy (`np.linalg.solve`).
-    # ==========================================================================
-    # YOUR CODE HERE (TODO 5):
+    # G and c are computed together, in one pass over the data
     with dask.config.set(scheduler="threads", num_workers=NUM_WORKERS):
         G, c = dask.compute(G_lazy, c_lazy)
         w_hat = np.linalg.solve(G, c)
@@ -187,14 +153,14 @@ def main() -> None:
     with PeakMemoryMonitor(limit_mb=args.limit_mb, poll_interval_s=0.01) as monitor:
         w_hat = solver_fn(w_true)
 
-    rel_err = float(np.linalg.norm(w_hat - w_true) / np.linalg.norm(w_true))
-    acc_passed = rel_err < 1.0e-3
+    max_err = float(np.max(np.abs(w_hat - w_true)))
+    acc_passed = max_err < 1.0e-4
 
     print("-" * 76)
     print(monitor.summary())
     print(
-        f"[{'PASS' if acc_passed else 'FAIL'}] Relative L2 weight error: "
-        f"{rel_err:.6e} (threshold: < 1.0e-3)"
+        f"[{'PASS' if acc_passed else 'FAIL'}] Max absolute weight error: "
+        f"{max_err:.6e} (threshold: < 1.0e-4)"
     )
     print("-" * 76)
 
