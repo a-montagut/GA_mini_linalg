@@ -6,7 +6,7 @@ run cannot affect the next one. A configuration is skipped when the free RAM is
 lower than the lecture's estimate (M_python + W * 3 * chunk) plus a margin.
 
 Run with:  python experiments.py          (all configurations -> results.csv)
-           python experiments.py 25000 2  (one configuration)
+           python experiments.py 100000 2  (one configuration)
 """
 
 import csv
@@ -21,9 +21,8 @@ import psutil
 
 from mem_guard import PeakMemoryMonitor
 
-# Lecture values (1,000 / 100,000 / 2,500,000 rows of 20 columns) divided by 4,
-# because our rows have 80 columns. This keeps the same chunk sizes in MB.
-ROW_CHUNKS = [250, 25_000, 625_000]
+# Chunk rows and worker counts from the lecture's Task 4
+ROW_CHUNKS = [1_000, 100_000, 2_500_000]
 WORKERS = [1, 2, 8]
 
 MIB = 1024.0 * 1024.0
@@ -36,8 +35,8 @@ def run_one(row_chunk: int, num_workers: int) -> None:
     w_true = lab.make_ground_truth_weights()
     with PeakMemoryMonitor(limit_mb=lab.MEM_LIMIT_MB) as monitor:
         w_hat = lab.solve_out_of_core_dask(w_true, row_chunk, num_workers)
-    rel_err = np.linalg.norm(w_hat - w_true) / np.linalg.norm(w_true)
-    print(f"RESULT {monitor.elapsed_s:.2f} {monitor.peak_mb:.1f} {rel_err:.3e}")
+    max_err = np.max(np.abs(w_hat - w_true))
+    print(f"RESULT {monitor.elapsed_s:.2f} {monitor.peak_mb:.1f} {max_err:.3e}")
 
 
 def run_all() -> None:
@@ -56,7 +55,7 @@ def run_all() -> None:
                 "free_ram_mb": f"{free_mb:.0f}",
                 "time_s": "",
                 "peak_rss_mb": "",
-                "rel_l2_error": "",
+                "max_abs_error": "",
                 "mse": "",
             }
             if free_mb < needed_mb:
@@ -73,11 +72,11 @@ def run_all() -> None:
                     print(proc.stderr)
                     row["status"] = "ERROR"
                 else:
-                    row["time_s"], row["peak_rss_mb"], row["rel_l2_error"] = result.groups()
+                    row["time_s"], row["peak_rss_mb"], row["max_abs_error"] = result.groups()
                     row["mse"] = mse.group(1) if mse else ""
                     if float(row["peak_rss_mb"]) > lab.MEM_LIMIT_MB:
                         row["status"] = "FAIL (over memory limit)"
-                    elif float(row["rel_l2_error"]) >= 1.0e-3:
+                    elif float(row["max_abs_error"]) >= 1.0e-4:
                         row["status"] = "FAIL (accuracy)"
                     else:
                         row["status"] = "PASS"
