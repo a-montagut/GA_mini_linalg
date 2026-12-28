@@ -1,0 +1,10 @@
+# Python dependencies for CODE_Programming_9_GPU_parallelism.py
+# Install with:  python -m pip install -r requirements.txt
+
+numpy
+matplotlib
+
+# CuPy: the package name depends on the CUDA version of your system (check with `nvidia-smi`).
+# Keep ONLY ONE of the two lines below.
+cupy-cuda12x[ctk]    # CUDA 12.x (default; also what Google Colab normally uses)
+# cupy-cuda13x[ctk]  # CUDA 13.x
